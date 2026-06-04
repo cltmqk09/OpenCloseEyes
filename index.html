@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>인공지능 졸음 판별기</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            min-height: 100vh;
+            background: #0a0a0f;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Noto Sans KR', sans-serif;
+            color: #e0e0f0;
+            padding: 40px 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 배경 그리드 효과 */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0, 200, 255, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 200, 255, 0.04) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* 상단 글로우 */
+        body::after {
+            content: '';
+            position: fixed;
+            top: -200px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 700px;
+            height: 400px;
+            background: radial-gradient(ellipse, rgba(0, 180, 255, 0.12) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 36px;
+            width: 100%;
+            max-width: 520px;
+        }
+
+        /* 제목 영역 */
+        .title-block {
+            text-align: center;
+        }
+
+        .title-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            color: #00c8ff;
+            margin-bottom: 12px;
+            opacity: 0.8;
+        }
+
+        h1 {
+            font-family: 'Noto Sans KR', sans-serif;
+            font-weight: 900;
+            font-size: clamp(28px, 6vw, 42px);
+            line-height: 1.15;
+            color: #ffffff;
+            letter-spacing: -1px;
+        }
+
+        h1 span {
+            color: #00c8ff;
+        }
+
+        .title-underline {
+            margin: 14px auto 0;
+            width: 60px;
+            height: 3px;
+            background: linear-gradient(90deg, #00c8ff, #0050ff);
+            border-radius: 2px;
+        }
+
+        /* 카드 */
+        .card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(0, 200, 255, 0.15);
+            border-radius: 20px;
+            padding: 36px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+            backdrop-filter: blur(12px);
+            box-shadow:
+                0 0 40px rgba(0, 200, 255, 0.05),
+                0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        /* 버튼 */
+        button {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: #0a0a0f;
+            background: linear-gradient(135deg, #00c8ff, #0070ff);
+            border: none;
+            border-radius: 50px;
+            padding: 14px 40px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+            box-shadow: 0 4px 24px rgba(0, 200, 255, 0.35);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0, 200, 255, 0.5);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        /* 웹캠 컨테이너 */
+        #webcam-container {
+            display: flex;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* 네 모서리 코너 장식 */
+        #webcam-container::before,
+        #webcam-container::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        #webcam-container::before {
+            top: -4px;
+            left: -4px;
+            border-top: 3px solid #00c8ff;
+            border-left: 3px solid #00c8ff;
+            border-radius: 4px 0 0 0;
+        }
+
+        #webcam-container::after {
+            bottom: -4px;
+            right: -4px;
+            border-bottom: 3px solid #00c8ff;
+            border-right: 3px solid #00c8ff;
+            border-radius: 0 0 4px 0;
+        }
+
+        /* 나머지 두 모서리 (가상 요소가 2개뿐이라 wrapper 활용) */
+        .webcam-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .webcam-wrapper::before,
+        .webcam-wrapper::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .webcam-wrapper::before {
+            top: -4px;
+            right: -4px;
+            border-top: 3px solid #00c8ff;
+            border-right: 3px solid #00c8ff;
+            border-radius: 0 4px 0 0;
+        }
+
+        .webcam-wrapper::after {
+            bottom: -4px;
+            left: -4px;
+            border-bottom: 3px solid #00c8ff;
+            border-left: 3px solid #00c8ff;
+            border-radius: 0 0 0 4px;
+        }
+
+        #webcam-container canvas {
+            display: block;
+            border-radius: 10px;
+            border: 1.5px solid rgba(0, 200, 255, 0.35);
+
+            /* 겹겹이 쌓인 글로우 효과 */
+            box-shadow:
+                0 0 0 1px rgba(0, 200, 255, 0.08),
+                0 0 12px rgba(0, 200, 255, 0.4),
+                0 0 30px rgba(0, 200, 255, 0.2),
+                0 0 60px rgba(0, 100, 255, 0.15),
+                inset 0 0 20px rgba(0, 200, 255, 0.04);
+
+            /* 부드럽게 글로우 강도가 맥박처럼 변함 */
+            animation: webcam-pulse 3s ease-in-out infinite;
+        }
+
+        @keyframes webcam-pulse {
+            0%, 100% {
+                box-shadow:
+                    0 0 0 1px rgba(0, 200, 255, 0.08),
+                    0 0 12px rgba(0, 200, 255, 0.4),
+                    0 0 30px rgba(0, 200, 255, 0.2),
+                    0 0 60px rgba(0, 100, 255, 0.15),
+                    inset 0 0 20px rgba(0, 200, 255, 0.04);
+            }
+            50% {
+                box-shadow:
+                    0 0 0 1px rgba(0, 200, 255, 0.15),
+                    0 0 20px rgba(0, 200, 255, 0.7),
+                    0 0 45px rgba(0, 200, 255, 0.35),
+                    0 0 80px rgba(0, 100, 255, 0.25),
+                    inset 0 0 30px rgba(0, 200, 255, 0.08);
+            }
+        }
+
+        /* 스캔라인 오버레이 */
+        .webcam-wrapper .scanline {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 10px;
+            background: repeating-linear-gradient(
+                to bottom,
+                transparent,
+                transparent 3px,
+                rgba(0, 0, 0, 0.07) 3px,
+                rgba(0, 0, 0, 0.07) 4px
+            );
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* 위에서 아래로 흐르는 스캔 빔 */
+        .webcam-wrapper .scan-beam {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 6px;
+            background: linear-gradient(
+                to bottom,
+                transparent,
+                rgba(0, 200, 255, 0.18),
+                transparent
+            );
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 2;
+            animation: scan-beam 2.5s linear infinite;
+        }
+
+        @keyframes scan-beam {
+            0%   { top: 0%; opacity: 0; }
+            5%   { opacity: 1; }
+            95%  { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        /* 라벨 컨테이너 */
+        #label-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        #label-container div {
+            background: rgba(0, 200, 255, 0.05);
+            border: 1px solid rgba(0, 200, 255, 0.12);
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 14px;
+            color: #a0c8e0;
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: 1px;
+            transition: background 0.3s;
+        }
+
+        #label-container div:hover {
+            background: rgba(0, 200, 255, 0.1);
+        }
+
+        /* 푸터 */
+        .footer {
+            font-size: 12px;
+            color: rgba(255,255,255,0.2);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        <div class="title-block">
+            <p class="title-label">AI Powered Detection</p>
+            <h1>인공지능<br><span>졸음 판별기</span></h1>
+            <div class="title-underline"></div>
+        </div>
+
+        <div class="card">
+            <button type="button" onclick="init()">START</button>
+            <div id="webcam-container">
+                <div class="webcam-wrapper">
+                    <!-- canvas는 JS가 여기 append함 -->
+                    <div class="scanline"></div>
+                    <div class="scan-beam"></div>
+                </div>
+            </div>
+            <div id="label-container"></div>
+        </div>
+
+        <p class="footer">Teachable Machine Image Model</p>
+
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <script type="text/javascript">
+    
+    const URL = "https://teachablemachine.withgoogle.com/models/Cj5bm6786/";
+
+    let model, webcam, labelContainer, maxPredictions;
+
+    //1. 버튼을 누르면 처음 실행되는 init() 함수
+    async function init() {
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        
+        const flip = true;
+        webcam = new tmImage.Webcam(200, 200, flip);
+        await webcam.setup(); 
+        await webcam.play();
+
+        //2. loop 함수 동작을 잠깐 예약 - 화면이 갱신될 때 loop 함수를 실행해 달라고 예약.
+        window.requestAnimationFrame(loop);
+
+        //3. 버튼을 클릭한 뒤 동적으로 div 상자가 추가됨.
+        const wrapper = document.querySelector("#webcam-container .webcam-wrapper");
+        wrapper.insertBefore(webcam.canvas, wrapper.firstChild);
+        labelContainer = document.getElementById("label-container");
+        for (let i = 0; i < maxPredictions; i++) { // and class labels
+            labelContainer.appendChild(document.createElement("div"));
+        }
+    }
+
+    //4. requestAnimationFrame 예약한 loop 함수가 실행됨.
+    async function loop() {
+        webcam.update();
+
+        //5. predict 함수가 호출됨.
+        await predict();
+        // 7. loop 함수 안에서 또다른 loop 함수를 호출하면서
+        // 브라우저를 끄기 전까지 계속 무한루프를 반복함.
+        window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+        // 6. 모델이 웹캠의 화면을 예측하는 중요 동작 구현부
+
+        const prediction = await model.predict(webcam.canvas);
+        for (let i = 0; i < maxPredictions; i++) {
+            const classPrediction =
+                prediction[i].className + ": " + prediction[i].probability.toFixed(2);
+            labelContainer.childNodes[i].innerHTML = classPrediction;
+        }
+    }
+    </script>
+
+</body>
+</html>
